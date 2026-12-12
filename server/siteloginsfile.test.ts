@@ -94,6 +94,36 @@ test('a site-logins.json that cannot be read stays where it is, and the next cal
   assert.doesNotMatch(r.stderr, /\[site-logins\]/);
 });
 
+test('a site-logins.json that cannot be read does not stop the service: not at start, not in the timer', () => {
+  // load() throws for an unreadable file; the callers that run outside a request must not let that out:
+  // closeAtStart (taskapprovals.ts, called in server.listen's callback at start) and the 30 s sweep timer.
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'td-logins-file-'));
+  const secrets = fs.mkdtempSync(path.join(os.tmpdir(), 'td-logins-file-secrets-'));
+  const file = path.join(data, 'site-logins.json');
+  fs.mkdirSync(file);
+  const code = `
+    const s = await import('./sitelogins.ts');
+    const a = await import('./taskapprovals.ts');
+    try { s.openLoginTaskIds(); console.log('load: no throw'); } catch (e) { console.log('load: threw'); }
+    try { console.log('closeAtStart: ' + a.closeAtStart()); } catch (e) { console.log('closeAtStart threw: ' + e.message); }
+    try { s.sweepTick(); console.log('sweepTick: ok'); } catch (e) { console.log('sweepTick threw: ' + e.message); }`;
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('TASKDESK_')));
+  const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', code], {
+    cwd: here,
+    env: { ...clean, TASKDESK_DATA: data, TASKDESK_SECRETS_DIR: secrets } as NodeJS.ProcessEnv,
+    encoding: 'utf8',
+  });
+  const stillFolder = fs.statSync(file).isDirectory();
+  fs.rmSync(data, { recursive: true, force: true });
+  fs.rmSync(secrets, { recursive: true, force: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /load: threw/, 'the case under test: load() throws for this file');
+  assert.match(r.stdout, /closeAtStart: 0/, 'closeAtStart counts the store as none and does not throw');
+  assert.match(r.stdout, /sweepTick: ok/, 'the timer callback does not throw');
+  assert.match(r.stderr, /\[site-logins\] sweep skipped: site-logins\.json could not be read \(EISDIR\)/);
+  assert.ok(stillFolder, 'nothing was moved or written');
+});
+
 test('no site-logins.json is a first start: nothing is set aside', () => {
   const { files, stderr } = pairBob(null);
   assert.deepEqual(brokenOf(files), []);

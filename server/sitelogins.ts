@@ -767,7 +767,15 @@ export function sweep(now = Date.now()) {
   if (changed) save();
 }
 // Secrets go at their end even when nothing else happens.
-setInterval(() => sweep(), 30_000).unref();
+// A file that cannot be read makes load() throw; a timer must not take the service down with it.
+export function sweepTick() {
+  try {
+    sweep();
+  } catch (e) {
+    console.error(`[site-logins] sweep skipped: ${(e as Error).message}`);
+  }
+}
+setInterval(sweepTick, 30_000).unref();
 
 /** The task's active approval for this site that holds this item's secrets (or any item of the site). */
 export function activeFor(taskId: string, site: string, key?: string): LoginGrant | undefined {
