@@ -76,6 +76,7 @@ object CareRules {
         "paused" -> tr("Job paused")
         "stuck" -> tr("Bot stuck")
         "turn-error" -> tr("Error")
+        "set-aside" -> tr("Data file kept aside")
         else -> k
     }
 

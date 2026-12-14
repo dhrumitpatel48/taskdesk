@@ -125,6 +125,7 @@ struct CareView: View {
     }
 
     private func open(_ id: String) {
+        guard !id.isEmpty else { return } // a data file kept aside has no task
         dismiss()
         Push.shared.openTask = id
     }

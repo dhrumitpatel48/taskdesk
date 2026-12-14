@@ -249,7 +249,7 @@ fun CarePage(
 private fun FailureRow(f: CareFailure, openTask: (String) -> Unit, openUrl: (String) -> Unit) {
     val p = LocalPalette.current
     val st = CareRules.failureState(f)
-    Row(Modifier.fillMaxWidth().clickable { openTask(f.task) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = f.task.isNotEmpty()) { openTask(f.task) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             // i18n-ignore: the kind is translated by CareRules, the rest is data
             Text("${CareRules.kindLabel(f.kind)} · ${f.title}${if (f.count > 1) " · ${f.count}×" else ""}", color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)

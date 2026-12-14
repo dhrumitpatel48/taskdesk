@@ -187,6 +187,7 @@ export const DE_SETTINGS: Record<string, string> = {
   "Run failed": "Lauf fehlgeschlagen",
   "Gate failed": "Gate fehlgeschlagen",
   "Gate too slow": "Gate zu langsam",
+  "Data file kept aside": "Datendatei beiseitegelegt",
   "Job paused": "Job pausiert",
   "Bot stuck": "Bot hängt",
   "Fixed · reported": "Behoben · gemeldet",

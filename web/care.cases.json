@@ -16,6 +16,7 @@
     { "in": "paused", "out": "Job paused" },
     { "in": "stuck", "out": "Bot stuck" },
     { "in": "turn-error", "out": "Error" },
+    { "in": "set-aside", "out": "Data file kept aside" },
     { "in": "something-new", "out": "something-new" }
   ],
   "update": [

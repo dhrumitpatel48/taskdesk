@@ -8,7 +8,7 @@ export type CareFailure = {
   at: number;
   last: number;
   count: number;
-  kind: "run-failed" | "gate-error" | "gate-timeout" | "paused" | "stuck" | "turn-error";
+  kind: "run-failed" | "gate-error" | "gate-timeout" | "paused" | "stuck" | "turn-error" | "set-aside";
   task: string;
   title: string;
   job?: string;
@@ -54,6 +54,7 @@ const KIND: Record<CareFailure["kind"], string> = {
   paused: "Job paused",
   stuck: "Bot stuck",
   "turn-error": "Error",
+  "set-aside": "Data file kept aside",
 };
 export const kindLabel = (k: CareFailure["kind"]) => (KIND[k] ? tr(KIND[k]) : k);
 

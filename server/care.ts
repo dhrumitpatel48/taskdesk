@@ -10,11 +10,15 @@
 //   4. Upstream reports: failures whose cause is in Taskdesk itself become a GitHub issue in the Taskdesk repo
 //      (setting `careReports`: `issue` by default, or `off`); without a GitHub login the private report
 //      endpoint (bugreport.ts). Masked like every bug report.
+//   5. A data file that did not read and was set aside (setaside.ts) is a `set-aside` row for whoever can restore it:
+//      the person on their own install, every admin on a shared server. It has no task.
 // The pure parts are tested in care.test.ts.
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DATA_DIR } from './store.ts';
+import { isMultiplayer, listPeople } from './people.ts';
+import { onSetAside } from './setaside.ts';
 
 export type CareReports = 'issue' | 'off';
 // Accept issue+pr from older clients through at least June 2027, as issue-only.
@@ -22,7 +26,7 @@ export const CARE_REPORTS = ['issue', 'issue+pr', 'off'] as const;
 /** The upstream report setting; anything unknown is the default, `issue`. */
 export const careReportsOf = (v: unknown): CareReports => (v === 'off' ? v : 'issue');
 
-export type FailureKind = 'run-failed' | 'gate-error' | 'gate-timeout' | 'paused' | 'stuck' | 'turn-error';
+export type FailureKind = 'run-failed' | 'gate-error' | 'gate-timeout' | 'paused' | 'stuck' | 'turn-error' | 'set-aside';
 export type Cause = 'taskdesk' | 'own' | 'outside' | 'unknown';
 export type RepairState = 'queued' | 'started' | 'dropped';
 export type Failure = {
@@ -56,7 +60,7 @@ export type FailureInput = { kind: FailureKind; task: string; title: string; job
 const KEEP_DAYS = 30;
 const MAX = 500;
 /** The same failure again within this time counts up instead of a new row (a stuck Bot: once a day). */
-const DEDUPE_MS: Record<FailureKind, number> = { 'run-failed': 6 * 3600_000, 'gate-error': 6 * 3600_000, 'gate-timeout': 6 * 3600_000, paused: 6 * 3600_000, stuck: 24 * 3600_000, 'turn-error': 6 * 3600_000 };
+const DEDUPE_MS: Record<FailureKind, number> = { 'run-failed': 6 * 3600_000, 'gate-error': 6 * 3600_000, 'gate-timeout': 6 * 3600_000, paused: 6 * 3600_000, stuck: 24 * 3600_000, 'turn-error': 6 * 3600_000, 'set-aside': 0 };
 /** A queued repair that found no free moment in this time is dropped (the nightly run sweeps it). */
 export const REPAIR_WAIT_MS = 2 * 3600_000;
 /** Immediate repairs per person and day (each is an agent turn). */
@@ -172,6 +176,47 @@ export function withCare<T>(person: string | null | undefined, fn: (file: CareFi
   saveCare(person, file);
   return out;
 }
+
+// ---------- a data file set aside ----------
+
+/** A path for the row: under the data folder relative to it, elsewhere only its name (no home folder in the log). */
+function shown(p: string, dataDir: string): string {
+  const r = path.relative(dataDir, p);
+  return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : path.basename(p);
+}
+
+/** The row for a data file that did not read and was kept as `keptAs` (pure). Each one is a row of its own (its copy
+ *  has its own name); `why` loses any path an error message holds. */
+export function setAsideInput(file: string, keptAs: string, why: string, dataDir = DATA_DIR): FailureInput {
+  const name = shown(file, dataDir);
+  const reason = String(why ?? '').split(',')[0].trim() || 'unknown error';
+  return {
+    kind: 'set-aside',
+    task: '',
+    title: name,
+    text: `${name} did not read (${reason}). Taskdesk kept it as ${shown(keptAs, dataDir)} and started a new one, so what it held is missing until the copy is repaired and put back while Taskdesk is stopped.`,
+  };
+}
+
+/** Whose log gets the row (pure): the one person of an install; on a shared server every admin (only they reach the
+ *  server's files), or the install's own log when no admin is known (people.json itself may be the file). */
+export function setAsideReaders(multiplayer: boolean, people: { id: string; admin?: boolean }[]): (string | null)[] {
+  if (!multiplayer) return [null];
+  const admins = people.filter((p) => p.admin).map((p) => p.id);
+  return admins.length ? admins : [null];
+}
+
+// After the current step: a file set aside while a module loads must not reach people.ts or the store half-loaded.
+onSetAside((file, keptAs, why) =>
+  setImmediate(() => {
+    try {
+      const input = setAsideInput(file, keptAs, why);
+      for (const who of setAsideReaders(isMultiplayer(), listPeople())) withCare(who, (f) => addFailure(f, input));
+    } catch (e) {
+      console.error(`[taskdesk] care: could not note a set-aside file: ${(e as Error).message}`);
+    }
+  }),
+);
 
 /** Every person's file that has a queued repair: [person key, failure]. */
 export function queuedRepairs(): { person: string | null; failure: Failure }[] {

@@ -6393,9 +6393,11 @@ export function App() {
                       ) : (
                         <Badge tone={st.tone === "muted" ? "neutral" : st.tone}>{st.text}</Badge>
                       )}
-                      <Button variant="ghost" size="sm" onClick={() => openCareTask(f.task)}>
-                        {tr("Open")}
-                      </Button>
+                      {f.task && (
+                        <Button variant="ghost" size="sm" onClick={() => openCareTask(f.task)}>
+                          {tr("Open")}
+                        </Button>
+                      )}
                     </SetRow>
                   );
                 })}

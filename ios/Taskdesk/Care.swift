@@ -76,6 +76,7 @@ enum CareRules {
         case "paused": return tr("Job paused")
         case "stuck": return tr("Bot stuck")
         case "turn-error": return tr("Error")
+        case "set-aside": return tr("Data file kept aside")
         default: return k
         }
     }

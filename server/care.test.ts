@@ -165,3 +165,45 @@ test('the API: status with the defaults, settings by person or own agent, failur
   assert.equal(n.status, 200);
   assert.equal(care.loadCare(null).nightly?.summary, 'Up to date; 1 repaired.');
 });
+
+test('a data file kept aside: its row names the file and the copy, never a path outside the data folder', () => {
+  const data = '/srv/td';
+  const f = care.setAsideInput('/srv/td/people/ann/whatsapp/config.json', '/srv/td/people/ann/whatsapp/config.json.broken-1765', 'SyntaxError', data);
+  assert.equal(f.kind, 'set-aside');
+  assert.equal(f.task, '');
+  assert.equal(f.title, path.join('people', 'ann', 'whatsapp', 'config.json'));
+  assert.match(f.text, /kept it as people\/ann\/whatsapp\/config\.json\.broken-1765/);
+  // Outside the data folder only the name; an error message loses the path it quotes.
+  const g = care.setAsideInput('/home/ann/.config/x.json', '/home/ann/.config/x.json.broken-1', "EACCES: permission denied, open '/home/ann/.config/x.json'", data);
+  assert.equal(g.title, 'x.json');
+  assert.doesNotMatch(g.text, /home\/ann/);
+  assert.match(g.text, /\(EACCES: permission denied\)/);
+  // Each copy is a row of its own (its own name), not a count on the first.
+  const file = empty();
+  care.addFailure(file, f, T0);
+  care.addFailure(file, { ...f, text: f.text.replace('1765', '1766') }, T0 + 1000);
+  assert.equal(file.failures.length, 2);
+});
+
+test('a data file kept aside goes to the person, or to every admin on a shared server', () => {
+  assert.deepEqual(care.setAsideReaders(false, [{ id: 'ann', admin: true }]), [null]);
+  assert.deepEqual(care.setAsideReaders(true, [{ id: 'ann', admin: true }, { id: 'bea', admin: false }, { id: 'cy', admin: true }]), ['ann', 'cy']);
+  // No admin known (people.json itself may be the file): the install's own log.
+  assert.deepEqual(care.setAsideReaders(true, []), [null]);
+});
+
+test('setAside puts a row in Settings › Maintenance; the nightly care run only tells it', async () => {
+  const { setAside } = await import('./setaside.ts');
+  const file = path.join(dir, 'data', 'sounds-index.json');
+  fs.writeFileSync(file, '{"cut');
+  const before = care.loadCare(null).failures.filter((f) => f.kind === 'set-aside').length;
+  const to = setAside(file, new SyntaxError('Unexpected end of JSON input'));
+  await new Promise((r) => setImmediate(r));
+  const rows = care.loadCare(null).failures.filter((f) => f.kind === 'set-aside');
+  assert.equal(rows.length, before + 1);
+  const row = rows[rows.length - 1];
+  assert.equal(row.title, 'sounds-index.json');
+  assert.equal(row.task, '');
+  assert.ok(row.text.includes(path.basename(to)));
+  assert.match(careNightlyNote({ n: 'Ann', reports: 'issue', server: true, repo: 'r/r', kit: '' }), /`set-aside` failure has no task[^]*Never edit, move or delete either file yourself/);
+});

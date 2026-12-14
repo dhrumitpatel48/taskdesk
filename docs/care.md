@@ -19,6 +19,7 @@ Each person has one failure log, `<data>/care/<person>.json` (`_` on a single-pe
 | `paused` | Taskdesk paused a job after 3 failed runs in a row |
 | `stuck` | a Bot is stuck (an error or a usage limit; `statsOf` in bots.ts), checked every hour, once a day per Bot |
 | `turn-error` | a turn ended in an error (not limits, sign-ins or the person's stop; `notABug` in bugreport.ts) |
+| `set-aside` | a data file did not read and was kept as `<file>.broken-<time>` (`setAside` in setaside.ts); no task, one row per copy, in the log of whoever can restore it: the person on their own install, every admin on a shared server |
 
 A later run of the same job that ends well marks its open failures fixed. Incognito tasks are never logged.
 
@@ -61,7 +62,8 @@ the run is skipped and counted like a gate's no; it still runs once a week (`NIG
   `scripts/update-mac.sh --now` (a checkout developed live with `TASKDESK_INSTALL_HERE` is left alone). The kit updates
   with Taskdesk (`kit/lib/update.mjs`).
 - **B. Failures.** Every open failure of the log is checked again, repaired when still broken, paused jobs are resumed and
-  run once, and each row gets its `cause` (`taskdesk`, `own`, `outside`, `unknown`).
+  run once, and each row gets its `cause` (`taskdesk`, `own`, `outside`, `unknown`). A `set-aside` row is only told on
+  the morning card: the agent never edits, moves or deletes the file or its copy.
 - **C. Upstream reports** (below).
 - **D.** `POST /api/care/nightly {summary}`: Settings › Maintenance shows what the last run did.
 
